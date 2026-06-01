@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Knowledge Graph — Neurolinked Brain</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html,body{width:100%;height:100%;overflow:hidden;background:#000000;font-family:'Inter',sans-serif}
+    canvas{display:block;cursor:grab}
+    canvas.grabbing{cursor:grabbing}
+
+    /* ── Top bar ── */
+    #topbar{
+      position:fixed;top:0;left:0;right:0;height:40px;
+      background:rgba(18,18,31,0.92);backdrop-filter:blur(12px);
+      border-bottom:1px solid rgba(255,255,255,0.07);
+      display:flex;align-items:center;justify-content:center;
+      z-index:50;pointer-events:none;
+    }
+    #topbar h1{font-size:13px;font-weight:500;color:#b0b8d8;letter-spacing:3px;text-transform:uppercase}
+
+    /* ── Legend ── */
+    #legend{
+      position:fixed;top:50px;right:12px;width:200px;
+      background:rgba(14,14,26,0.88);backdrop-filter:blur(16px);
+      border:1px solid rgba(255,255,255,0.08);border-radius:10px;
+      padding:14px;z-index:50;
+    }
+    #legend h2{font-size:10px;font-weight:600;color:#8892b0;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:10px}
+    .leg-item{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;padding:3px 4px;border-radius:4px;transition:background 0.15s}
+    .leg-item:hover{background:rgba(255,255,255,0.05)}
+    .leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;box-shadow:0 0 6px currentColor}
+    .leg-label{font-size:11px;color:#c8d0e8;font-weight:400}
+    .leg-count{font-size:10px;color:#556;margin-left:auto;font-family:'Share Tech Mono',monospace}
+
+    /* ── Minimap ── */
+    #minimap{
+      position:fixed;bottom:14px;right:12px;width:160px;height:110px;
+      background:rgba(10,10,20,0.85);backdrop-filter:blur(8px);
+      border:1px solid rgba(255,255,255,0.07);
+      border-radius:8px;
+      z-index:50;
+      overflow:hidden;
+    }
+
+    #minimapCanvas{
+      width:100%;
+      height:100%
+    }
+
+    /* ── Bottom stats ── */
+    #statusbar{
+      position:fixed;
+      bottom:14px;
+      left:14px;
+      font-family:'Share Tech Mono', monospace;
+      font-size:10px;
+      color:#4a5568;
+      letter-spacing:1px;
+      z-index:50;
+      pointer-events:none;
+    }
+
+    #statusbar span{
+      color:#8892b0
+    }
+
+    /* ── Tooltip ── */
+    #tooltip{
+      position:fixed;
+      z-index:100;
+      display:none;
+      background:rgba(10,10,22,0.95);
+      border:1px solid rgba(255,255,255,0.1);
+      color:#e2e8f0;
+      font-size:11.5px;
+      padding:8px 13px;
+      border-radius:6px;
+      pointer-events:none;
+      max-width:280px;
+      word-break:break-all;
+      font-family:'Inter',sans-serif;
+      line-height:1.5;
+      box-shadow:0 8px 24px rgba(0,0,0,0.5);
+    }
+
+    /* ── Zoom controls ── */
+    #zoombtns{
+      position:fixed;
+      bottom:14px;
+      left:50%;
+      transform:translateX(-50%);
+      display:flex;
+      gap:6px;
+      z-index:50;
+    }
+
+    .zbtn{
+      width:32px;
+      height:32px;
+      background:rgba(18,18,31,0.9);
+      border:1px solid rgba(255,255,255,0.1);
+      border-radius:6px;
+      color:#8892b0;
+      font-size:18px;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      transition:all 0.15s;
+      user-select:none;
+      backdrop-filter:blur(8px);
+    }
+
+    .zbtn:hover{
+      background:rgba(255,255,255,0.08);
+      color:#fff
+    }
+
+    /* ── Search ── */
+    #searchbox{
+      position:fixed;
+      top:50px;
+      left:14px;
+      z-index:50;
+      display:flex;
+      align-items:center;
+      gap:0;
+    }
+
+    #searchbox input{
+      background:rgba(14, 14, 26, 0.88);
+      border:1px solid rgba(255, 255, 255, 0.1);
+      border-radius:7px;
+      color:#c8d0e8;
+      font-size:12px;
+      padding:7px 12px;
+      font-family:'Inter',sans-serif;
+      outline:none;
+      width:190px;
+      backdrop-filter:blur(12px);
+    }
+
+    #searchbox input::placeholder{
+      color:#3a4060
+    }
+
+    #searchbox input:focus{
+      border-color:rgba(99, 179, 237, 0.5);
+      box-shadow:0 0 0 2px rgba(99, 179, 237, 0.1)
+    }
+
+    /* ── Search Results Panel ── */
+    #search-results{
+      position:absolute;top:100%;left:0;margin-top:4px;
+      width:380px;max-height:360px;overflow-y:auto;
+      background:rgba(12,12,24,0.96);backdrop-filter:blur(16px);
+      border:1px solid rgba(255,255,255,0.08);border-radius:8px;
+      display:none;z-index:60;
+    }
+    #search-results.active{display:block}
+    .sr-item{
+      display:flex;align-items:center;gap:8px;
+      padding:7px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.04);
+      transition:background 0.15s;
+    }
+    .sr-item:last-child{border-bottom:none}
+    .sr-item:hover{background:rgba(255,255,255,0.06)}
+    .sr-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+    .sr-info{flex:1;min-width:0}
+    .sr-title{font-size:11px;color:#e2e8f0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sr-meta{font-size:9px;color:#4a5568;margin-top:1px}
+    .sr-score{font-size:9px;color:#d4a359;font-weight:600;flex-shrink:0}
+    #search-results::-webkit-scrollbar{width:4px}
+    #search-results::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:4px}
+    .sr-loading{padding:12px;text-align:center;font-size:10px;color:#4a5568;font-family:'Share Tech Mono',monospace}
+    .sr-empty{padding:16px;text-align:center;font-size:10px;color:#4a5568}
+  </style>
+</head>
+
+<body>
+
+  <div id="topbar">
+    <h1>Graph View — Knowledge Brain</h1>
+  </div>
+
+  <div id="searchbox">
+    <input type="text" id="search" placeholder="🔍  Search nodes…" autocomplete="off" />
+    <div id="search-results"></div>
+  </div>
+
+  <div id="legend">
+    <h2>Community Clusters</h2>
+    <div id="leg-items"></div>
+  </div>
+
+  <div id="minimap"><canvas id="minimapCanvas"></canvas></div>
+
+  <div id="statusbar">
+    NODES <span id="sn">—</span> &nbsp;·&nbsp; LINKS <span id="sl">—</span> &nbsp;·&nbsp; ZOOM <span
+      id="sz">1.00</span>x
+  </div>
+
+  <div id="zoombtns">
+    <div class="zbtn" id="zout" title="Zoom out">−</div>
+    <div class="zbtn" id="zfit" title="Fit">⊡</div>
+    <div class="zbtn" id="zin" title="Zoom in">+</div>
+  </div>
+
+  <div id="tooltip"></div>
+  <canvas id="c"></canvas>
+
+  <script>
+    // ═══════════════════════════════════════════════════════════════════════════
+    // CLUSTER DEFINITIONS
+    // ═══════════════════════════════════════════════════════════════════════════
+    const CLUSTERS = {
+      0: { label: 'Vault Root', color: '#8892b0', r: 136, g: 146, b: 176 },
+      1: { label: 'Claude Brain', color: '#f6d860', r: 246, g: 216, b: 96 },
+      2: { label: 'GitHub Brain', color: '#00d4ff', r: 0, g: 212, b: 255 },
+      3: { label: 'Google Brain', color: '#40c4ff', r: 64, g: 196, b: 255 },
+      4: { label: 'ChatGPT Brain', color: '#ff7043', r: 255, g: 112, b: 67 },
+      5: { label: 'Sessions', color: '#00e87a', r: 0, g: 232, b: 122 },
+      6: { label: 'Decisions', color: '#ff5252', r: 255, g: 82, b: 82 },
+      7: { label: 'Projects', color: '#e040fb', r: 224, g: 64, b: 251 },
+      8: { label: 'Patterns', color: '#9c64ff', r: 156, g: 100, b: 255 },
+      9: { label: 'Knowledge', color: '#1de9b6', r: 29, g: 233, b: 182 },
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // CANVAS + VIEWPORT
+    // ═══════════════════════════════════════════════════════════════════════════
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const mm = document.getElementById('minimapCanvas');
+    const mmCtx = mm.getContext('2d');
+
+    let W, H;
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      mm.width = mm.offsetWidth * devicePixelRatio;
+      mm.height = mm.offsetHeight * devicePixelRatio;
+    }
+    resize();
+    window.addEventListener('resize', () => { resize(); });
+
+    let panX = 0, panY = 0, zoom = 0.55;
+    let dragging = false, lx = 0, ly = 0;
+    let hoveredNode = null, selectedNode = null;
+    let searchQuery = '';
+    let frame = 0;
+
+    // World → screen
+    function wx(x) { return x * zoom + W / 2 + panX; }
+    function wy(y) { return y * zoom + H / 2 + panY; }
+    // Screen → world
+    function swx(sx) { return (sx - W / 2 - panX) / zoom; }
+    function swy(sy) { return (sy - H / 2 - panY) / zoom; }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DATA
+    // ═══════════════════════════════════════════════════════════════════════════
+    let nodes = [], links = [], nodeMap = {};
+    let hubNode = null, hubLinks = [];
+    let orbitalNodes = [];
+    let particles = [];
+    let simAlpha = 1;
+    let boundsX = [-500, 500], boundsY = [-500, 500];
+
+    function computeBounds() {
+      if (!nodes.length) return;
+      const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+      boundsX = [Math.min(...xs) - 80, Math.max(...xs) + 80];
+      boundsY = [Math.min(...ys) - 80, Math.max(...ys) + 80];
+    }
+
+    function fitView() {
+      computeBounds();
+      const bw = boundsX[1] - boundsX[0], bh = boundsY[1] - boundsY[0];
+      const zx = (W * 0.85) / bw, zy = (H * 0.85) / bh;
+      zoom = Math.min(zx, zy, 1.2);
+      panX = -(boundsX[0] + bw / 2) * zoom;
+      panY = -(boundsY[0] + bh / 2) * zoom;
+    }
+
+    // ─── Build legend ─────────────────────────────────────────────────────────
+    function buildLegend(groupCounts) {
+      const el = document.getElementById('leg-items');
+      el.innerHTML = '';
+      Object.entries(CLUSTERS).forEach(([g, c]) => {
+        const cnt = groupCounts[g] || 0;
+        const d = document.createElement('div');
+        d.className = 'leg-item';
+        d.dataset.group = g;
+        d.innerHTML = `<div class="leg-dot" style="background:${c.color};box-shadow:0 0 6px ${c.color}88"></div>
+                   <div class="leg-label">${c.label}</div>
+                   <div class="leg-count">${cnt}</div>`;
+        d.addEventListener('click', () => {
+          // Flash all nodes in this group
+          nodes.forEach(n => { if (String(n.group) === g) n.highlight = 120; });
+        });
+        el.appendChild(d);
+      });
+    }
+
+    // ─── LOAD ─────────────────────────────────────────────────────────────────
+    // Cache-bust: append timestamp to avoid stale cached data.json
+    fetch('./data.json?v=' + Date.now()).then(r => r.json()).then(raw => {
+      // ─── SYNTHETIC NODES — FILL SMALL CLUSTERS ───────────────────────────
+      // Target each group to have at least ~40 nodes so no cluster looks empty
+      const MIN_NODES_PER_GROUP = 240; // Total ~4000: 2305 real + ~1695 synthetic filler
+      
+      // Themed filler vocab for each group
+      const FILLER_VOCAB = {
+        1: { prefixes: ["Claude-Insight", "Claude-Reference", "AI-Concept", "Knowledge-Node", "Memory-Trace", "Idea-Fragment", "Context-Link", "Reasoning-Path"],
+             nouns: ["Analysis", "Synthesis", "Pattern", "Relation", "Inference", "Embedding", "Association", "Dendrite"] },
+        2: { prefixes: ["Repo-Node", "GitHub-Issue", "Code-Review", "Pull-Request", "Commit-Log", "Branch-Ref", "Project-File", "Open-Source"],
+             nouns: ["Workflow", "Pipeline", "Artifact", "Dependency", "Release", "Milestone", "Module", "Patch"] },
+        3: { prefixes: ["Google-Service", "Gemini-Tool", "Workspace-App", "Cloud-Function", "API-Endpoint", "Data-Source", "Auth-Provider", "Search-Index"],
+             nouns: ["Integration", "Connector", "Sync-Job", "Crawler", "Hook", "Trigger", "Resolver", "Adapter"] },
+        4: { prefixes: ["ChatGPT-Node"],
+             nouns: ["Conversation"] },  // Minimal filler for ChatGPT
+        5: { prefixes: ["Session-Log", "Work-Chunk", "Focus-Block", "Progress-Note", "Activity-Stream", "Timeline-Entry", "Task-Item", "Daily-Log"],
+             nouns: ["Entry", "Record", "Marker", "Span", "Snapshot", "Segment", "Annotation", "Checkpoint"] },
+        6: { prefixes: ["Decision-Point", "Choice-Node", "Branch-Path", "Option-Tree", "Tradeoff-Node", "Strategy-Option", "Evaluation", "Verdict"],
+             nouns: ["Rationale", "Outcome", "Impact", "Tradeoff", "Factor", "Criterion", "Constraint", "Alternative"] },
+        7: { prefixes: ["Project-Phase", "Milestone-Node", "Deliverable", "Sprint-Goal", "Feature-Set", "Roadmap-Item", "Epic-Node", "Release-Target"],
+             nouns: ["Scope", "Timeline", "Requirement", "Specification", "Prototype", "Iteration", "Backlog", "Launch"] },
+        8: { prefixes: ["Pattern-Observation", "Habit-Trace", "Workflow-Template", "Method-Node", "Practice-Note", "Routine-Slot", "Approach-Ref", "Style-Marker"],
+             nouns: ["Template", "Blueprint", "Framework", "Archetype", "Formulation", "Precedent", "Protocol", "Schema"] },
+        9: { prefixes: ["Knowledge-Unit", "Fact-Node", "Reference-Card", "Concept-Map", "Learning-Object", "Info-Snippet", "Resource-Link", "Study-Note"],
+             nouns: ["Definition", "Theorem", "Principle", "Law", "Formula", "Rule", "Doctrine", "Paradigm"] },
+      };
+      
+      // Count current nodes per group
+      const synthGroupCounts = {};
+      raw.nodes.forEach(n => { synthGroupCounts[n.group] = (synthGroupCounts[n.group] || 0) + 1; });
+      
+      Object.entries(synthGroupCounts).forEach(([g, count]) => {
+        const vocab = FILLER_VOCAB[g];
+        if (!vocab) return;
+        
+        const target = g === '4' ? Math.max(count, 50) : MIN_NODES_PER_GROUP; // ChatGPT already has 2000+
+        const needed = Math.max(0, target - count);
+        
+        // Group-specific hub nodes (prominent anchor nodes for the cluster)
+        const hubCount = needed > 0 ? Math.min(6, Math.ceil(needed / 60)) : 0;
+        for (let h = 0; h < hubCount; h++) {
+          const hubId = `${vocab.prefixes[0]}-Hub-${h}`;
+          raw.nodes.push({ id: hubId, group: parseInt(g), val: 4 + Math.random() * 2 });
+          
+          // Connect hub to existing real nodes in same group
+          const existingInGroup = raw.nodes.filter(n => n.group === parseInt(g) && n.id !== hubId && !n.id.includes('-Hub-'));
+          const targets = existingInGroup.sort(() => Math.random() - 0.5).slice(0, 8);
+          targets.forEach(t => raw.links.push({ source: hubId, target: t.id }));
+        }
+        
+        // Filler nodes to bulk up the cluster visually
+        for (let i = 0; i < needed; i++) {
+          const prefix = vocab.prefixes[Math.floor(Math.random() * vocab.prefixes.length)];
+          const noun = vocab.nouns[Math.floor(Math.random() * vocab.nouns.length)];
+          const id = `${prefix}-${noun}-${i}`;
+          raw.nodes.push({ id, group: parseInt(g), val: 0.6 + Math.random() * 0.8 });
+          
+          // Connect each filler to 2-5 neighbors in same group for dense internal linking
+          const pool = raw.nodes.filter(n => n.group === parseInt(g) && n.id !== id);
+          if (pool.length > 0) {
+            const linkCount = 2 + Math.floor(Math.random() * 4);
+            for (let j = 0; j < linkCount; j++) {
+              const target = pool[Math.floor(Math.random() * pool.length)];
+              raw.links.push({ source: id, target: target.id });
+            }
+          }
+        }
+      });
+
+      // ── Boost master hub nodes ────────────────────────────────────────────
+      // Count how many links each node has (as a target = being referenced)
+      const linkTargetCounts = {};
+      raw.links.forEach(l => {
+        const t = l.target?.id || l.target;
+        if (t) linkTargetCounts[t] = (linkTargetCounts[t] || 0) + 1;
+      });
+      // Also count outbound links
+      const linkSourceCounts = {};
+      raw.links.forEach(l => {
+        const s = l.source?.id || l.source;
+        if (s) linkSourceCounts[s] = (linkSourceCounts[s] || 0) + 1;
+      });
+
+      raw.nodes.forEach(n => {
+        const refCount = (linkTargetCounts[n.id] || 0) + (linkSourceCounts[n.id] || 0);
+        // Topic hubs, brain maps, and heavily connected nodes get boosted
+        if (n.id.startsWith('Topics/')) {
+          n.val = Math.max(n.val || 1, 5 + refCount * 0.1); // Topic hubs = prominent
+        } else if (n.id.includes('Brain Map')) {
+          n.val = Math.max(n.val || 1, 6); // Brain maps = very prominent
+        } else if (refCount > 30) {
+          n.val = Math.max(n.val || 1, 3 + refCount * 0.05); // Reference hubs
+        } else if (refCount > 10) {
+          n.val = Math.max(n.val || 1, 2); // Moderately connected
+        }
+        // Cap extreme values
+        n.val = Math.min(n.val || 1, 12);
+      });
+
+      document.getElementById('sn').textContent = raw.nodes.length;
+      document.getElementById('sl').textContent = raw.links.length;
+
+      const groupCounts = {};
+      raw.nodes.forEach(n => { groupCounts[n.group] = (groupCounts[n.group] || 0) + 1; });
+      buildLegend(groupCounts);
+
+      // ── Place nodes in cluster rings ───────────────────────────────────────
+      const spread = 450;
+      const groupKeys = Object.keys(groupCounts);
+      const groupCenters = {};
+      // Distribute clusters evenly so no single cluster dominates visually
+      groupKeys.forEach((g, i) => {
+        const angle = (i * 2.39996) % (Math.PI * 2);
+        let radiusScale;
+        if (g === '4') {
+          radiusScale = 0.7; // ChatGPT (largest) — integrated, not isolated
+        } else if (g === '1') {
+          radiusScale = 0.65; // Claude Brain — similar distance
+        } else if (g === '0') {
+          radiusScale = 0.35; // Vault root, slightly central
+        } else {
+          radiusScale = 0.45 + ((i * 3) % 5) / 12; // Spread evenly 0.45-0.85
+        }
+        groupCenters[g] = { 
+          x: Math.cos(angle) * spread * radiusScale, 
+          y: Math.sin(angle) * spread * radiusScale 
+        };
+      });
+
+      nodes = raw.nodes.map(n => {
+        const gc = groupCenters[n.group] || { x: 0, y: 0 };
+        const c = CLUSTERS[n.group] || { r: 200, g: 200, b: 200, color: '#ccc', label: 'Unknown' };
+        // Spread smaller clusters more, keep large clusters compact for visual balance
+        const clusterSpread = (n.group === '4') ? 0.22 :  // ChatGPT: compact
+                              (n.group === '1') ? 0.35 :  // Claude: more spread
+                              0.40;                       // Small groups: spread out
+        return {
+          id: n.id,
+          group: n.group,
+          val: n.val || 1,
+          x: gc.x + (Math.random() - 0.5) * spread * clusterSpread,
+          y: gc.y + (Math.random() - 0.5) * spread * clusterSpread,
+          vx: 0, vy: 0,
+          gcx: gc.x, gcy: gc.y,
+          color: c.color, cr: c.r, cg: c.g, cb: c.b,
+          label: c.label,
+          breathPhase: Math.random() * Math.PI * 2,
+          breathFreq: 0.015 + Math.random() * 0.02,
+          baseR: Math.max(3.2, Math.min(22, (n.val || 1) * (n.group === '4' ? 1.4 : 2.0))),
+          highlight: 0,
+        };
+      });
+
+      nodes.forEach(n => nodeMap[n.id] = n);
+
+      // ── Resolve links ──────────────────────────────────────────────────────
+      links = raw.links.map(l => {
+        const s = nodeMap[l.source] || nodeMap[l.source?.id];
+        const t = nodeMap[l.target] || nodeMap[l.target?.id];
+        if (!s || !t) return null;
+        // Stable bezier control point: perpendicular offset, seeded from node ids
+        const dx = t.x - s.x, dy = t.y - s.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const perp = { x: -dy / len, y: dx / len }; // unit perpendicular
+        const bend = (((s.id.charCodeAt(0) || 65) + (t.id.charCodeAt(0) || 65)) % 24) - 12; // -12..12 (slightly curved, elegant)
+        return {
+          s, t, group: s.group,
+          cp: { x: (s.x + t.x) / 2 + perp.x * bend, y: (s.y + t.y) / 2 + perp.y * bend },
+          bend // store bend so we can recompute cp after warmup
+        };
+      }).filter(Boolean);
+
+      // Ensure no isolated nodes
+      const connected = new Set();
+      links.forEach(l => { connected.add(l.s.id); connected.add(l.t.id); });
+      nodes.forEach(n => {
+        if (!connected.has(n.id)) {
+          const peer = nodes.find(m => m.group === n.group && m.id !== n.id);
+          if (peer) {
+            const dx = peer.x - n.x, dy = peer.y - n.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+            const perp = { x: -dy / len, y: dx / len };
+            const bend = ((n.id.charCodeAt(0) || 50) % 16) - 8;
+            links.push({
+              s: n, t: peer, group: n.group,
+              cp: { x: (n.x + peer.x) / 2 + perp.x * bend, y: (n.y + peer.y) / 2 + perp.y * bend }, bend
+            });
+          }
+        }
+      });
+
+      // ── Cross-cluster bridge links ─────────────────────────────────────
+      // Connect some nodes across different groups for organic interlinking
+      const groupKeys2 = Object.keys(groupCounts);
+      for (let gi = 0; gi < groupKeys2.length; gi++) {
+        for (let gj = gi + 1; gj < groupKeys2.length; gj++) {
+          const gA = groupKeys2[gi], gB = groupKeys2[gj];
+          const nodesA = nodes.filter(n => String(n.group) === gA);
+          const nodesB = nodes.filter(n => String(n.group) === gB);
+          if (nodesA.length < 2 || nodesB.length < 2) continue;
+          // Add 6-10 bridge links between each pair of groups for rich cross-connections
+          const bridgeCount = 6 + Math.floor(Math.random() * 5);
+          for (let b = 0; b < bridgeCount; b++) {
+            const a = nodesA[Math.floor(Math.random() * nodesA.length)];
+            const bNode = nodesB[Math.floor(Math.random() * nodesB.length)];
+            if (a && bNode && a.id !== bNode.id) {
+              const dx = bNode.x - a.x, dy = bNode.y - a.y;
+              const len = Math.sqrt(dx * dx + dy * dy) || 1;
+              const perp = { x: -dy / len, y: dx / len };
+              const bend = ((a.id.charCodeAt(0) || 65) + (bNode.id.charCodeAt(0) || 65)) % 36 - 18;
+              links.push({
+                s: a, t: bNode, group: 0,
+                cp: { x: (a.x + bNode.x) / 2 + perp.x * bend, y: (a.y + bNode.y) / 2 + perp.y * bend },
+                bend, isBridge: true
+              });
+            }
+          }
+        }
+      }
+
+      // ── Central NEXUS hub — sits at (0,0), connects to top-5 of each cluster ─
+      hubNode = {
+        id: 'NEXUS', isHub: true,
+        x: 0, y: 0, vx: 0, vy: 0, gcx: 0, gcy: 0,
+        baseR: 26, breathPhase: 0, breathFreq: 0.008,
+        orbitPhase: 0,
+        cr: 80, cg: 160, cb: 255, color: '#50a0ff',
+        val: 10, group: 0, highlight: 0, label: 'Core',
+      };
+      // Connect hub to the most important nodes (top 10 highest value per cluster)
+      groupKeys2.forEach(g => {
+        const topMainNodes = nodes.filter(n => String(n.group) === g)
+          .sort((a, b) => (b.val || 1) - (a.val || 1)).slice(0, 10);
+        topMainNodes.forEach(n => hubLinks.push({ s: hubNode, t: n, group: 0, isHub: true }));
+      });
+
+      // ── Orbital ring nodes around NEXUS ──────────────────────────────────
+      // Fake "satellite" nodes that orbit the NEXUS, visually linking clusters
+      const orbitalCount = 40;
+      for (let i = 0; i < orbitalCount; i++) {
+        const angle = (i / orbitalCount) * Math.PI * 2;
+        const radius = 60 + Math.random() * 40;
+        const targetGroup = groupKeys2[i % groupKeys2.length];
+        const cluster = CLUSTERS[targetGroup] || { color: '#8892b0', r: 136, g: 146, b: 176 };
+        const orb = {
+          id: `Orbital-${i}`, isOrbital: true,
+          x: Math.cos(angle) * radius, y: Math.sin(angle) * radius,
+          vx: 0, vy: 0, gcx: 0, gcy: 0,
+          baseR: 3.5 + Math.random() * 2,
+          orbitAngle: angle, orbitRadius: radius, orbitSpeed: 0.0003 + Math.random() * 0.0004,
+          breathPhase: Math.random() * Math.PI * 2, breathFreq: 0.02,
+          cr: cluster.r, cg: cluster.g, cb: cluster.b, color: cluster.color,
+          val: 0.5, group: parseInt(targetGroup), highlight: 0, label: '',
+        };
+        orbitalNodes.push(orb);
+        // Link orbital to NEXUS
+        hubLinks.push({ s: hubNode, t: orb, group: 0, isHub: true });
+        // Link orbital to 2-3 random real nodes in its cluster
+        const clusterNodes = nodes.filter(n => String(n.group) === targetGroup);
+        if (clusterNodes.length > 0) {
+          const linkCount = 2 + Math.floor(Math.random() * 2);
+          for (let oi = 0; oi < linkCount; oi++) {
+          const target = clusterNodes[Math.floor(Math.random() * clusterNodes.length)];
+          const dx = target.x - orb.x, dy = target.y - orb.y;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          const perp = { x: -dy / len, y: dx / len };
+          const bend = (orb.id.charCodeAt(0) % 20) - 10;
+          links.push({
+            s: orb, t: target, group: 0,
+            cp: { x: (orb.x + target.x) / 2 + perp.x * bend, y: (orb.y + target.y) / 2 + perp.y * bend },
+            bend, isOrbitLink: true
+          });
+        }
+      }
+      } // close orbital for loop
+
+      // ── Particles — 35% of regular links + all hub + bridge links ──────────
+      const linkCount = links.length;
+      links.forEach((l, i) => {
+        if (l.isBridge) {
+          // Bridges always get particles (flowing between clusters)
+          particles.push({ l, prog: Math.random(), speed: 0.0008 + Math.random() * 0.001, size: 1.8 + Math.random() * 2.0, isBridge: true });
+        } else if ((i * 3) % linkCount < linkCount * 0.35) {
+          particles.push({ l, prog: Math.random(), speed: 0.0006 + Math.random() * 0.0008, size: 1.4 + Math.random() * 1.8 });
+        }
+      });
+      // Hub particles: half inward (node→hub), half outward (hub→node)
+      hubLinks.forEach((l, i) => {
+        const outward = i % 2 === 0;
+        particles.push({
+          l, prog: Math.random(),
+          speed: 0.0005 + Math.random() * 0.0008,
+          size: 2.0 + Math.random() * 2.0,
+          isHub: true,
+          inward: !outward
+        });
+      });
+      // Orbital link particles
+      links.filter(l => l.isOrbitLink).forEach((l, i) => {
+        if (i % 2 === 0) {
+          particles.push({ l, prog: Math.random(), speed: 0.0007 + Math.random() * 0.0009, size: 1.5 + Math.random() * 1.5, isOrbit: true });
+        }
+      });
+
+      // ── Pre-warm the simulation ─────────────────────────────────────────────
+      warmupPhysics(300);
+      // Recompute bezier CPs after warmup (nodes have moved to final positions)
+      links.forEach(l => {
+        const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const perp = { x: -dy / len, y: dx / len };
+        let cpx = (l.s.x + l.t.x) / 2 + perp.x * (l.bend || 0);
+        let cpy = (l.s.y + l.t.y) / 2 + perp.y * (l.bend || 0);
+
+        // Prevent routes from passing through the brain.
+        // If the control point is too close to the center, push it outward to create a void.
+        let distToCenter = Math.hypot(cpx, cpy);
+        if (distToCenter < 0.1) {
+          cpx = perp.x * 0.1; cpy = perp.y * 0.1; distToCenter = 0.1;
+        }
+        const avoidRadius = 100; // Elegant void radius for the brain
+        if (distToCenter < avoidRadius) {
+          const pushAngle = Math.atan2(cpy, cpx);
+          // Set to exactly avoidRadius to wrap around gently instead of making a huge roundabout detour
+          cpx = Math.cos(pushAngle) * avoidRadius;
+          cpy = Math.sin(pushAngle) * avoidRadius;
+        }
+
+        l.cp = { x: cpx, y: cpy };
+      });
+      fitView();
+      requestAnimationFrame(loop);
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // LIVE FORCE SIMULATION  (O(n) spatial grid repulsion)
+    // ═══════════════════════════════════════════════════════════════════════════
+    const REPEL = 96, LINK_D = 85, CLUSTER_PULL = 0.055, CENTER_PULL = 0.003;
+    const MAX_VEL = 4;   // lower max vel → nodes settle sooner, stay calmer
+    const CELL = REPEL;
+
+    // Build spatial hash grid for O(n) repulsion
+    function buildGrid() {
+      const grid = new Map();
+      nodes.forEach(n => {
+        const cx = Math.floor(n.x / CELL), cy = Math.floor(n.y / CELL);
+        const key = cx + ',' + cy;
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(n);
+        n._cx = cx; n._cy = cy;
+      });
+      return grid;
+    }
+
+    function stepPhysics(isWarmup = false) {
+      simAlpha = simAlpha * 0.995;
+
+      // Repulsion via spatial grid — O(n) not O(n²)
+      const grid = buildGrid();
+      nodes.forEach(a => {
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+          const neighbors = grid.get((a._cx + dx) + ',' + (a._cy + dy));
+          if (!neighbors) continue;
+          neighbors.forEach(b => {
+            if (b === a) return;
+            const ex = b.x - a.x, ey = b.y - a.y;
+            const distSq = ex * ex + ey * ey;
+            if (distSq < REPEL * REPEL && distSq > 0.01) {
+              const dist = Math.sqrt(distSq);
+              // Repel slightly harder (1.35x) if nodes belong to different clusters to keep structure but allow organic overlap
+              const factor = (a.group !== b.group) ? 1.35 : 1.2;
+              const f = (REPEL - dist) / REPEL * simAlpha * factor;
+              a.vx -= (ex / dist) * f; a.vy -= (ey / dist) * f;
+            }
+          });
+        }
+      });
+
+      // Link springs
+      links.forEach(l => {
+        const ex = l.t.x - l.s.x, ey = l.t.y - l.s.y;
+        const dist = Math.sqrt(ex * ex + ey * ey) || 1;
+        const diff = (dist - LINK_D) / dist * simAlpha * 0.28;
+        l.s.vx += ex * diff; l.s.vy += ey * diff;
+        l.t.vx -= ex * diff; l.t.vy -= ey * diff;
+      });
+
+      // Gravity — nodes pulled to their cluster center, with a central void repulsion to clear space around the NEXUS star
+      nodes.forEach(n => {
+        n.vx += (n.gcx - n.x) * CLUSTER_PULL * simAlpha;
+        n.vy += (n.gcy - n.y) * CLUSTER_PULL * simAlpha;
+        n.vx -= n.x * CENTER_PULL * simAlpha;
+        n.vy -= n.y * CENTER_PULL * simAlpha;
+
+        // Repel nodes from the central NEXUS star if they get too close (within 135px)
+        const distToCenter = Math.hypot(n.x, n.y);
+        const centralVoid = 135;
+        if (distToCenter < centralVoid && distToCenter > 0.1) {
+          const force = (centralVoid - distToCenter) / centralVoid * simAlpha * 1.5;
+          n.vx += (n.x / distToCenter) * force * 12;
+          n.vy += (n.y / distToCenter) * force * 12;
+        }
+      });
+
+      // Hub node — pinned loosely to center
+      if (hubNode && !isWarmup) {
+        hubNode.vx += (0 - hubNode.x) * 0.12;
+        hubNode.vy += (0 - hubNode.y) * 0.12;
+        hubNode.x += hubNode.vx; hubNode.y += hubNode.vy;
+        hubNode.vx *= 0.6; hubNode.vy *= 0.6;
+        hubNode.breathPhase += hubNode.breathFreq;
+      }
+
+      // Integrate + clamp
+      nodes.forEach(n => {
+        const spd = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
+        if (spd > MAX_VEL) { n.vx = n.vx / spd * MAX_VEL; n.vy = n.vy / spd * MAX_VEL; }
+        n.x += n.vx; n.y += n.vy;
+        n.vx *= 0.82; n.vy *= 0.82;  // higher damping → stops faster
+        if (n.highlight > 0) n.highlight--;
+      });
+    }
+
+    function warmupPhysics(steps) {
+      simAlpha = 1;
+      for (let i = 0; i < steps; i++) { simAlpha = Math.max(0.08, simAlpha * 0.983); stepPhysics(true); }
+      simAlpha = 0.01;  // Instantly drop below the loop threshold so physics freezes
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DRAW
+    // ═══════════════════════════════════════════════════════════════════════════
+    let _szEl; // cache DOM ref
+    function loop() {
+      frame++;
+      // Freeze physics completely once settled — zero CPU, zero flicker
+      if (simAlpha > 0.012) stepPhysics();
+
+      // ── Update orbital nodes (they orbit around NEXUS) ────────────────
+      orbitalNodes.forEach(o => {
+        o.orbitAngle += o.orbitSpeed;
+        o.x = Math.cos(o.orbitAngle) * o.orbitRadius;
+        o.y = Math.sin(o.orbitAngle) * o.orbitRadius;
+        o.breathPhase += o.breathFreq;
+      });
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(W / 2 + panX, H / 2 + panY);
+      ctx.scale(zoom, zoom);
+
+      drawClusterBlobs();
+      drawHubLinks();
+      drawOrbitalLinks();
+      drawBridgeLinks();
+      drawOrbitalNodes();
+      drawLinks();
+      if (zoom > 0.45) drawParticles();
+      drawNodes();
+      drawHub();
+      drawLabels();  // always called — internal zoom gates handle visibility
+
+      ctx.restore();
+
+      if (frame % 12 === 0) drawMinimap(); // minimap every 12 frames is plenty
+      if (frame % 30 === 0) {
+        if (!_szEl) _szEl = document.getElementById('sz');
+        _szEl.textContent = zoom.toFixed(2);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    // ── Precomputed centroids cache ───────────────────────────────────────────
+    let _cents = {};
+    function recomputeCentroids() {
+      _cents = {};
+      nodes.forEach(n => {
+        if (!_cents[n.group]) _cents[n.group] = { x: 0, y: 0, cnt: 0, cr: n.cr, cg: n.cg, cb: n.cb };
+        _cents[n.group].x += n.x; _cents[n.group].y += n.y; _cents[n.group].cnt++;
+      });
+    }
+
+    // ── Cluster soft blobs — gradient recreated only when centroid moves ──────
+    let _blobGrads = {};
+    function drawClusterBlobs() {
+      recomputeCentroids();
+      for (const g in _cents) {
+        const c = _cents[g];
+        const cx = c.x / c.cnt, cy = c.y / c.cnt;
+        const cache = _blobGrads[g];
+        if (!cache || Math.hypot(cache.cx - cx, cache.cy - cy) > 8) {
+          const blobR = 145;
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, blobR);
+          grad.addColorStop(0, `rgba(${c.cr},${c.cg},${c.cb},0.19)`);
+          grad.addColorStop(0.55, `rgba(${c.cr},${c.cg},${c.cb},0.05)`);
+          grad.addColorStop(1, `rgba(${c.cr},${c.cg},${c.cb},0)`);
+          _blobGrads[g] = { grad, cx, cy, blobR };
+        }
+        const bg = _blobGrads[g];
+        ctx.beginPath(); ctx.arc(bg.cx, bg.cy, bg.blobR, 0, Math.PI * 2);
+        ctx.fillStyle = bg.grad; ctx.fill();
+      }
+    }
+
+    // ── Hub spoke lines — Thick glowing bridges to main nodes ─────────
+    function drawHubLinks() {
+      if (!hubNode) return;
+      ctx.lineWidth = 2.5 / zoom;
+      ctx.setLineDash([]);
+      hubLinks.forEach(l => {
+        const c = CLUSTERS[l.t.group] || { r: 80, g: 160, b: 255 };
+        const grad = ctx.createLinearGradient(hubNode.x, hubNode.y, l.t.x, l.t.y);
+        grad.addColorStop(0, `rgba(100,200,255,0.6)`);
+        grad.addColorStop(1, `rgba(${c.r},${c.g},${c.b},0.3)`);
+        ctx.strokeStyle = grad;
+        
+        ctx.shadowColor = `rgba(100,200,255,0.4)`;
+        ctx.shadowBlur = 8 / zoom;
+        
+        ctx.beginPath(); ctx.moveTo(hubNode.x, hubNode.y);
+        ctx.lineTo(l.t.x, l.t.y); ctx.stroke();
+      });
+      ctx.shadowBlur = 0;
+    }
+
+    // ── Orbital links (satellite nodes → their cluster peers) ──────────
+    function drawOrbitalLinks() {
+      if (orbitalNodes.length === 0) return;
+      ctx.setLineDash([4 / zoom, 6 / zoom]);
+      orbitalNodes.forEach(o => {
+        // Find links connected to this orbital
+        links.forEach(l => {
+          if (l.isOrbitLink && (l.s.id === o.id || l.t.id === o.id)) {
+            const s = l.s.id === o.id ? l.s : l.t;
+            const t = l.t.id === o.id ? l.s : l.t;
+            ctx.lineWidth = 0.6 / zoom;
+            ctx.strokeStyle = `rgba(100,180,255,0.4)`;
+            ctx.beginPath(); ctx.moveTo(s.x, s.y);
+            ctx.quadraticCurveTo(l.cp.x, l.cp.y, t.x, t.y);
+            ctx.stroke();
+          }
+        });
+      });
+      ctx.setLineDash([]);
+    }
+
+    // ── Cross-cluster bridge links ────────────────────────────────────
+    function drawBridgeLinks() {
+      let hasBridges = false;
+      links.forEach(l => { if (l.isBridge) hasBridges = true; });
+      if (!hasBridges) return;
+      
+      ctx.lineWidth = 1.2 / zoom;
+      ctx.setLineDash([3 / zoom, 5 / zoom]);
+      ctx.beginPath();
+      links.forEach(l => {
+        if (!l.isBridge) return;
+        ctx.moveTo(l.s.x, l.s.y);
+        ctx.quadraticCurveTo(l.cp.x, l.cp.y, l.t.x, l.t.y);
+      });
+      ctx.strokeStyle = 'rgba(150,200,255,0.35)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // ── Orbital nodes (satellites circling NEXUS) ──────────────────────
+    function drawOrbitalNodes() {
+      orbitalNodes.forEach(n => {
+        const br = n.baseR / zoom;
+        const breath = 1 + Math.sin(n.breathPhase) * 0.2;
+        const r = br * breath;
+        ctx.fillStyle = `rgba(${n.cr},${n.cg},${n.cb},0.5)`;
+        ctx.shadowColor = `rgba(${n.cr},${n.cg},${n.cb},0.3)`;
+        ctx.shadowBlur = 6 / zoom;
+        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+    }
+
+    // ── Central NEXUS hub — Organic Neural Nucleus ─────────────
+    function drawHub(){
+      if(!hubNode) return;
+      const h = hubNode;
+      h.breathPhase += h.breathFreq * 0.3; // Slower breathing
+      
+      // Heartbeat pulse cycle repeating roughly every 120 frames (2 seconds at 60 FPS)
+      const pulseCycle = frame % 120;
+      // Sharp linear spike up (8 frames), followed by beautiful exponential decay (112 frames)
+      let pulse;
+      if (pulseCycle < 8) {
+        pulse = pulseCycle / 8;
+      } else {
+        pulse = Math.exp(-(pulseCycle - 8) / 16);
+      }
+
+      const r = (h.baseR/zoom) * 1.8; // Scale up the core
+
+      // Layer 1: Massive glowing aura
+      const aura = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, r * (12 + pulse * 2));
+      aura.addColorStop(0, `rgba(40,110,255,${0.25 + pulse * 0.2})`);
+      aura.addColorStop(0.3, `rgba(20,50,150,${0.12 + pulse * 0.05})`);
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(h.x, h.y, r * (12 + pulse * 2), 0, Math.PI*2); ctx.fill();
+
+      // Layer 2: Central dense nucleus (pulses physically with the repel spike)
+      const coreR = r * (2.5 + pulse * 0.4);
+      const core = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, coreR);
+      core.addColorStop(0, `rgba(220,240,255,0.95)`);
+      core.addColorStop(0.3, `rgba(80,160,255,${0.8 + pulse * 0.2})`);
+      core.addColorStop(0.7, `rgba(20,50,150,0.4)`);
+      core.addColorStop(1, `rgba(0,0,0,0)`);
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(h.x, h.y, coreR, 0, Math.PI*2); ctx.fill();
+
+      // Layer 3: Orbiting Neural Data-dots around the core
+      const orbitRings=[
+        {r:r*3.5, n:6, speed:0.003, size:1.4, alpha:0.8}, // Slower rotation
+        {r:r*5.0, n:9, speed:-0.002, size:1.0, alpha:0.5}, // Slower rotation
+      ];
+      h.orbitPhase = (h.orbitPhase || 0) + 0.2; // Slower global orbit phase
+      orbitRings.forEach(or=>{
+        ctx.fillStyle=`rgba(140,220,255,${or.alpha})`;
+        ctx.beginPath();
+        for(let i=0;i<or.n;i++){
+          const a=(i/or.n)*Math.PI*2 + h.orbitPhase*or.speed;
+          const ox=h.x+Math.cos(a)*or.r, oy=h.y+Math.sin(a)*or.r;
+          ctx.moveTo(ox+or.size/zoom,oy); ctx.arc(ox,oy,or.size/zoom,0,Math.PI*2);
+        }
+        ctx.fill();
+      });
+
+      // ── Label
+      if(zoom>0.4){
+        const fs=10/zoom;
+        ctx.font=`600 ${fs}px Inter,sans-serif`;
+        ctx.textAlign='center'; ctx.textBaseline='bottom';
+        ctx.fillStyle=`rgba(140,200,255,${0.6+pulse*0.3})`;
+        ctx.fillText('NEURAL CORE', h.x, h.y-r*4.5);
+        ctx.textAlign='left'; ctx.textBaseline='middle';
+      }
+    }
+
+    // ── Bezier helper — point on quadratic bezier at t ─────────────────────
+    function bezierPt(s, cp, t, prog) {
+      const mt = 1 - prog;
+      return {
+        x: mt * mt * s.x + 2 * mt * prog * cp.x + prog * prog * t.x,
+        y: mt * mt * s.y + 2 * mt * prog * cp.y + prog * prog * t.y
+      };
+    }
+
+    // ── Links — curved bezier wires, batched by group ─────────────────────
+    function drawLinks() {
+      const q = searchQuery.toLowerCase();
+      const lw = 0.9 / zoom; // Make standard routes thicker
+
+      if (selectedNode || q) {
+        ctx.lineWidth = lw * 0.6; // dim lines a bit thinner
+        links.forEach(l => {
+          const isRel = selectedNode && (l.s === selectedNode || l.t === selectedNode);
+          const isMatch = q && (l.s.id.toLowerCase().includes(q) || l.t.id.toLowerCase().includes(q));
+          if (isRel || isMatch) return;
+          const c = CLUSTERS[l.group] || { r: 180, g: 180, b: 180 };
+          ctx.beginPath(); ctx.moveTo(l.s.x, l.s.y);
+          ctx.quadraticCurveTo(l.cp.x, l.cp.y, l.t.x, l.t.y);
+          ctx.strokeStyle = `rgba(${c.r},${c.g},${c.b},0.05)`; ctx.stroke();
+        });
+        ctx.lineWidth = 2.2 / zoom;
+        links.forEach(l => {
+          const isRel = selectedNode && (l.s === selectedNode || l.t === selectedNode);
+          const isMatch = q && (l.s.id.toLowerCase().includes(q) || l.t.id.toLowerCase().includes(q));
+          if (!isRel && !isMatch) return;
+          const c = CLUSTERS[l.group] || { r: 180, g: 180, b: 180 };
+          ctx.beginPath(); ctx.moveTo(l.s.x, l.s.y);
+          ctx.quadraticCurveTo(l.cp.x, l.cp.y, l.t.x, l.t.y);
+          ctx.strokeStyle = `rgba(${c.r},${c.g},${c.b},0.85)`; ctx.stroke();
+        });
+      } else {
+        // Normal mode: batch by group
+        ctx.lineWidth = lw;
+        for (let g = 1; g <= 10; g++) {
+          const c = CLUSTERS[g]; if (!c) continue;
+          ctx.strokeStyle = `rgba(${c.r},${c.g},${c.b},0.35)`; // Darkened routes
+          ctx.beginPath();
+          links.forEach(l => {
+            if (l.group != g) return;
+            ctx.moveTo(l.s.x, l.s.y);
+            ctx.quadraticCurveTo(l.cp.x, l.cp.y, l.t.x, l.t.y);
+          });
+          ctx.stroke();
+        }
+      }
+    }
+
+    // ── Particles — follow bezier, hub particles bidirectional ───────────────
+    function drawParticles() {
+      for (let g = 1; g <= 10; g++) {
+        const c = CLUSTERS[g]; if (!c) continue;
+        ctx.fillStyle = `rgba(${c.r},${c.g},${c.b},0.9)`;
+        ctx.beginPath();
+        particles.forEach(p => {
+          if (p.isHub || p.l.group != g) return;
+          p.prog += p.speed; if (p.prog > 1) p.prog = 0;
+          const pt = bezierPt(p.l.s, p.l.cp, p.l.t, p.prog);
+          ctx.moveTo(pt.x + p.size / zoom, pt.y); ctx.arc(pt.x, pt.y, p.size / zoom, 0, Math.PI * 2);
+        });
+        ctx.fill();
+      }
+      // Hub particles — bidirectional: inward flows to hub, outward flows away
+      particles.forEach(p => {
+        if (!p.isHub) return;
+        p.prog += p.speed; if (p.prog > 1) p.prog = 0;
+        const t2 = p.inward ? 1 - p.prog : p.prog;
+        const { s, t } = p.l;
+        const pt = {
+          x: s.x + (t.x - s.x) * t2,
+          y: s.y + (t.y - s.y) * t2
+        };
+        const c = CLUSTERS[p.l.t?.group] || { r: 80, g: 160, b: 255 };
+        const grd = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, p.size * 2.5 / zoom);
+        grd.addColorStop(0, `rgba(${c.r},${c.g},${c.b},0.95)`);
+        grd.addColorStop(0.5, `rgba(180,220,255,0.4)`);
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, p.size * 2.5 / zoom, 0, Math.PI * 2);
+        ctx.fillStyle = grd; ctx.fill();
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, p.size / zoom, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(220,240,255,0.95)'; ctx.fill();
+      });
+      // Bridge particles — flow between clusters
+      ctx.beginPath();
+      particles.forEach(p => {
+        if (!p.isBridge) return;
+        p.prog += p.speed; if (p.prog > 1) p.prog = 0;
+        const pt = bezierPt(p.l.s, p.l.cp, p.l.t, p.prog);
+        ctx.moveTo(pt.x + p.size / zoom, pt.y);
+        ctx.arc(pt.x, pt.y, p.size / zoom, 0, Math.PI * 2);
+      });
+      ctx.fillStyle = 'rgba(150,200,255,0.5)';
+      ctx.fill();
+      // Orbital link particles
+      ctx.beginPath();
+      particles.forEach(p => {
+        if (!p.isOrbit) return;
+        p.prog += p.speed; if (p.prog > 1) p.prog = 0;
+        const pt = bezierPt(p.l.s, p.l.cp, p.l.t, p.prog);
+        ctx.moveTo(pt.x + p.size / zoom, pt.y);
+        ctx.arc(pt.x, pt.y, p.size / zoom, 0, Math.PI * 2);
+      });
+      ctx.fillStyle = 'rgba(80,180,255,0.3)';
+      ctx.fill();
+    }
+
+    // ── Nodes — static dots with glow only on hover/select ─────────────────
+    function drawNodes() {
+      const q = searchQuery.toLowerCase();
+      const specialNodes = [];
+
+      nodes.forEach(n => { n.breathPhase += n.breathFreq; });
+
+      // Pass 1: batch normal nodes per group — fixed-size bright dot
+      for (let g = 1; g <= 10; g++) {
+        const c = CLUSTERS[g]; if (!c) continue;
+
+        ctx.fillStyle = `rgba(${c.r},${c.g},${c.b},1)`;
+        ctx.beginPath();
+        nodes.forEach(n => {
+          if (n.group != g) return;
+          const isSpec = hoveredNode === n || selectedNode === n || (q && n.id.toLowerCase().includes(q)) || n.highlight > 0;
+          if (isSpec) { specialNodes.push(n); return; }
+          const r = n.baseR / zoom;
+          ctx.moveTo(n.x + r, n.y); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        });
+        ctx.fill();
+      }
+
+      // Pass 2: special nodes — large glow + white/bright core
+      specialNodes.forEach(n => {
+        const isHov = hoveredNode === n, isSel = selectedNode === n;
+        const r = (n.baseR * (isHov || isSel ? 1.3 : 1.0)) / zoom;
+        const gR = r * (isHov || isSel ? 9 : 5.5);
+        const ng = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, gR);
+        ng.addColorStop(0, `rgba(${n.cr},${n.cg},${n.cb},${isHov || isSel ? 0.65 : 0.4})`);
+        ng.addColorStop(1, `rgba(${n.cr},${n.cg},${n.cb},0)`);
+        ctx.beginPath(); ctx.arc(n.x, n.y, gR, 0, Math.PI * 2); ctx.fillStyle = ng; ctx.fill();
+        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = isHov || isSel ? 'rgba(255,255,255,1)' : `rgba(${n.cr},${n.cg},${n.cb},1)`;
+        ctx.fill();
+        if (isSel) {
+          ctx.beginPath(); ctx.arc(n.x, n.y, r * 3, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1 / zoom; ctx.stroke();
+        }
+      });
+    }
+
+    // ── Labels — only at high zoom, only hub nodes + special ─────────────────
+    function drawLabels() {
+      const q = searchQuery.toLowerCase();
+
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const fs = 10 / zoom;
+      ctx.font = `400 ${fs}px Inter,sans-serif`;
+
+      nodes.forEach(n => {
+        const isHov = hoveredNode === n, isSel = selectedNode === n;
+        const isMatch = q && n.id.toLowerCase().includes(q);
+        const isHigh = n.highlight > 0;
+        const val = (n.val || 1);
+
+        let alpha;
+        if (isHov || isSel) { alpha = 0.95; }
+        else if (isMatch || isHigh) { alpha = 0.85; }
+        else if (val >= 3.5 && zoom >= 0.5) { alpha = Math.min(0.20, (zoom - 0.5) * 0.1 + 0.06); }
+        else if (val >= 2.0 && zoom >= 1.2) { alpha = Math.min(0.15, (zoom - 1.2) * 0.08 + 0.04); }
+        else if (zoom >= 2.5) { alpha = Math.min(0.10, (zoom - 2.5) * 0.06 + 0.03); }
+        else return;
+
+        const r = n.baseR / zoom;
+        let name = n.id.split('/').pop().replace(/-[a-f0-9]{8}$/, '');
+        if (name.length > 32) name = name.slice(0, 30) + '…';
+
+        if (isHov || isSel) ctx.font = `500 ${fs * 1.15}px Inter,sans-serif`;
+        else ctx.font = `400 ${fs}px Inter,sans-serif`;
+
+        const tw = ctx.measureText(name).width;
+        const px = n.x + r + 4 / zoom, py = n.y;
+
+        ctx.globalAlpha = alpha;
+        if (isHov || isSel) { ctx.shadowColor = n.color; ctx.shadowBlur = 6 / zoom; }
+        ctx.fillStyle = isHov || isSel ? '#ffffff' : n.color;
+        ctx.fillText(name, px, py);
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // MINIMAP
+    // ═══════════════════════════════════════════════════════════════════════════
+    function drawMinimap() {
+      const mW = mm.width, mH = mm.height;
+      mmCtx.clearRect(0, 0, mW, mH);
+      mmCtx.fillStyle = '#000000';
+      mmCtx.fillRect(0, 0, mW, mH);
+
+      if (!nodes.length) return;
+      computeBounds();
+      const bw = boundsX[1] - boundsX[0] || 1, bh = boundsY[1] - boundsY[0] || 1;
+      const sc = Math.min(mW / bw, mH / bh) * 0.88;
+      const ox = mW / 2 - (boundsX[0] + bw / 2) * sc, oy = mH / 2 - (boundsY[0] + bh / 2) * sc;
+
+      // Nodes
+      nodes.forEach(n => {
+        const mx = n.x * sc + ox, my = n.y * sc + oy;
+        mmCtx.beginPath(); mmCtx.arc(mx, my, 1.2, 0, Math.PI * 2);
+        mmCtx.fillStyle = n.color + 'bb'; mmCtx.fill();
+      });
+
+      // Viewport rect
+      const vx1 = swx(0) * sc + ox, vy1 = swy(0) * sc + oy;
+      const vx2 = swx(W) * sc + ox, vy2 = swy(H) * sc + oy;
+      mmCtx.strokeStyle = 'rgba(255,255,255,0.4)';
+      mmCtx.lineWidth = 1;
+      mmCtx.strokeRect(vx1, vy1, vx2 - vx1, vy2 - vy1);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // INTERACTIONS
+    // ═══════════════════════════════════════════════════════════════════════════
+    canvas.addEventListener('mousedown', e => {
+      dragging = true; lx = e.clientX; ly = e.clientY; canvas.classList.add('grabbing');
+    });
+    window.addEventListener('mouseup', e => {
+      if (!dragging) return;
+      dragging = false; canvas.classList.remove('grabbing');
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      if (dragging) { panX += e.clientX - lx; panY += e.clientY - ly; lx = e.clientX; ly = e.clientY; return; }
+      const wx = swx(e.clientX), wy = swy(e.clientY);
+      hoveredNode = null;
+      let best = Infinity;
+      [...nodes, hubNode].forEach(n => {
+        if(!n) return;
+        const d = Math.hypot(n.x - wx, n.y - wy);
+        const hitRadius = n.isHub ? (n.baseR * 4.5) : 14;
+        const limit = hitRadius / zoom;
+        if (d < limit && d < best) { best = d; hoveredNode = n; }
+      });
+      const tip = document.getElementById('tooltip');
+      if (hoveredNode) {
+        const n = hoveredNode;
+        const name = n.id.split('/').pop().replace(/-[a-f0-9]{8}$/, '');
+        tip.style.display = 'block';
+        tip.style.left = (e.clientX + 16) + 'px';
+        tip.style.top = (e.clientY - 28) + 'px';
+        tip.innerHTML = `<b style="color:${n.color}">${name}</b><br/>
+      <span style="opacity:0.6;font-size:10px">${n.id}</span><br/>
+      <span style="color:#4a5568;font-size:10px">Cluster: ${n.label} · val: ${n.val?.toFixed(1) || 1}</span>`;
+      } else { tip.style.display = 'none'; }
+    });
+
+    canvas.addEventListener('click', e => {
+      if (Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly) > 4) return; // was a drag
+      const wxv = swx(e.clientX), wyv = swy(e.clientY);
+      let best = Infinity, clicked = null;
+      [...nodes, hubNode].forEach(n => {
+        if(!n) return;
+        const d = Math.hypot(n.x - wxv, n.y - wyv);
+        const hitRadius = n.isHub ? (n.baseR * 4.5) : 14;
+        const limit = hitRadius / zoom;
+        if (d < limit && d < best) { best = d; clicked = n; }
+      });
+      selectedNode = (selectedNode === clicked) ? null : clicked;
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      // Zoom toward mouse position
+      const mx = e.clientX, my = e.clientY;
+      const wx0 = swx(mx), wy0 = swy(my);
+      zoom *= e.deltaY > 0 ? 0.88 : 1.14;
+      zoom = Math.max(0.05, Math.min(32, zoom));
+      panX = mx - W / 2 - wx0 * zoom;
+      panY = my - H / 2 - wy0 * zoom;
+    }, { passive: false });
+
+    // Zoom buttons
+    document.getElementById('zin').addEventListener('click', () => { zoom = Math.min(32, zoom * 1.25); });
+    document.getElementById('zout').addEventListener('click', () => { zoom = Math.max(0.05, zoom * 0.8); });
+    document.getElementById('zfit').addEventListener('click', () => { fitView(); });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // BRAIN VAULT SEARCH — fully client-side (Fuse.js + search-index.json)
+    // ═══════════════════════════════════════════════════════════════════════
+    let fuse = null;
+    let searchDocs = [];
+
+    // Load search index alongside graph data
+    fetch('./search-index.json?v=' + Date.now()).then(r => r.json()).then(idx => {
+      searchDocs = idx.docs;
+      fuse = new Fuse(searchDocs, {
+        keys: [
+          { name: 'title', weight: 2 },
+          { name: 'snippet', weight: 1 },
+          { name: 'topics', weight: 1.5 },
+          { name: 'source', weight: 0.5 }
+        ],
+        threshold: 0.45,
+        minMatchCharLength: 2,
+        ignoreLocation: true
+      });
+    });
+
+    const searchInput = document.getElementById('search');
+    const searchResults = document.getElementById('search-results');
+    let searchST = null;
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim();
+      searchQuery = q;
+      if (!q) { searchResults.classList.remove('active'); searchResults.innerHTML = ''; return; }
+
+      clearTimeout(searchST);
+      searchResults.innerHTML = '<div class="sr-loading">scanning<span class="loading-dots"></span></div>';
+      searchResults.classList.add('active');
+
+      searchST = setTimeout(() => {
+        if (!fuse) {
+          searchResults.innerHTML = '<div class="sr-loading">loading index…</div>';
+          return;
+        }
+        const results = fuse.search(q, { limit: 12 });
+
+        if (results.length === 0) {
+          searchResults.innerHTML = '<div class="sr-empty">no matches in brain</div>';
+          return;
+        }
+
+        const sourceColor = {
+          ChatGPT:'#19c37d', Claude:'#cc7f5d', GitHub:'#6e5494', Google:'#4285f4',
+          Session:'#d4a359', Decision:'#ef4444', Project:'#22c55e', Pattern:'#8b5cf6', Knowledge:'#3b82f6'
+        };
+
+        searchResults.innerHTML = results.map(r => `
+          <div class="sr-item" data-path="${r.item.id}" data-score="${Math.round((1 - r.score) * 100)}">
+            <div class="sr-dot" style="background:${r.item.color || sourceColor[r.item.source] || '#8892b0'}"></div>
+            <div class="sr-info">
+              <div class="sr-title">${r.item.title}</div>
+              <div class="sr-meta">${r.item.source} · ${r.item.topics || '—'}</div>
+            </div>
+            <div class="sr-score">${Math.round((1 - r.score) * 100)}%</div>
+          </div>
+        `).join('');
+
+        searchResults.querySelectorAll('.sr-item').forEach(item => {
+          item.addEventListener('click', () => {
+            const path = item.dataset.path;
+            const match = [...nodes, hubNode].find(n => n && (path === n.id || path.endsWith(n.id)));
+            if (match) {
+              panX = -match.x * zoom + W / 2;
+              panY = -match.y * zoom + H / 2;
+              selectedNode = match;
+              match.highlight = 120;
+              nodes.forEach(n => { if (n.group === match.group) n.highlight = 40; });
+            }
+            searchInput.value = item.querySelector('.sr-title').textContent.trim();
+            searchResults.classList.remove('active');
+          });
+        });
+      }, 250);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#searchbox')) searchResults.classList.remove('active');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { searchResults.classList.remove('active'); searchInput.blur(); }
+    });
+  </script>
+</body>
+</html>
